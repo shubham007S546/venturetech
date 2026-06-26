@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocuTrust – Enterprise Advanced RAG Platform</title>
+  <meta name="description" content="DocuTrust: Enterprise-grade AI document intelligence with Corrective RAG, automated self-correction, and strict citations. Upload PDFs, ask questions, get validated answers." />
+  <meta name="keywords" content="RAG, AI, document intelligence, enterprise, LangGraph, CRAG, PDF analysis" />
+  <meta property="og:title" content="DocuTrust – Enterprise RAG Platform" />
+  <meta property="og:description" content="Self-correcting AI that reads your documents and validates every answer." />
+  <link rel="stylesheet" href="styles/main.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>" />
+</head>
+<body>
+
+<!-- Animated Background -->
+<div class="bg-canvas">
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+  <div class="bg-orb bg-orb-3"></div>
+</div>
+
+<!-- App Shell -->
+<div id="app">
+
+  <!-- ── Top Navigation ─────────────────────────────────────── -->
+  <nav class="topnav" role="navigation" aria-label="Main navigation">
+    <div class="nav-brand">
+      <div class="brand-icon" aria-hidden="true">🛡️</div>
+      <span class="brand-name">DocuTrust</span>
+      <span class="brand-badge">CRAG v1.0</span>
+    </div>
+
+    <div class="nav-status">
+      <div class="status-item">
+        <div class="status-dot" id="status-dot" role="status" aria-label="Backend status"></div>
+        <span id="status-text">Connecting...</span>
+      </div>
+      <div class="status-item" style="display:flex;align-items:center;gap:6px;font-size:0.72rem;color:var(--text-muted)">
+        <span>🤖</span>
+        <span>LangGraph CRAG</span>
+      </div>
+      <div class="status-item" style="display:flex;align-items:center;gap:6px;font-size:0.72rem;color:var(--text-muted)">
+        <span>🗄️</span>
+        <span>MongoDB</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── Main Layout ────────────────────────────────────────── -->
+  <main class="main-layout" role="main">
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- LEFT PANEL: Upload + Library + Query                    -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <aside class="panel-left" aria-label="Document upload and query panel">
+
+      <!-- Drop Zone -->
+      <div class="panel-section">
+        <div class="section-title">📂 Documents</div>
+
+        <div class="drop-zone" id="drop-zone" role="button" tabindex="0"
+             aria-label="Drop PDF files here or click to browse"
+             onkeydown="if(event.key==='Enter'||event.key===' ') document.getElementById('file-input').click()">
+          <span class="drop-icon" aria-hidden="true">📄</span>
+          <div class="drop-title">Drop PDFs here</div>
+          <div class="drop-subtitle">or click to browse · Max 50MB</div>
+          <input type="file" id="file-input" class="drop-input"
+                 accept=".pdf" multiple aria-label="Select PDF files" />
+        </div>
+
+        <!-- Upload Progress -->
+        <div class="upload-progress" id="upload-progress" role="status" aria-live="polite">
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="progress-bar-fill"></div>
+          </div>
+          <div class="progress-text" id="progress-text">Uploading...</div>
+        </div>
+      </div>
+
+      <!-- Document Library -->
+      <div class="panel-section" style="flex:1;overflow:hidden;display:flex;flex-direction:column;">
+        <div class="section-title">📚 Library</div>
+        <div class="doc-list" id="doc-list" role="list" aria-label="Uploaded documents">
+          <div class="doc-empty">📂 No documents yet.<br>Drop a PDF above to get started.</div>
+        </div>
+      </div>
+
+      <!-- Query Input -->
+      <div class="panel-section query-section">
+        <div class="section-title">💬 Ask a Question</div>
+
+        <textarea
+          id="query-input"
+          class="query-textarea"
+          placeholder="e.g. What is the refund policy for enterprise contracts?"
+          aria-label="Enter your question"
+          rows="4"
+        ></textarea>
+
+        <div style="font-size:0.68rem;color:var(--text-muted);margin-top:6px;text-align:right;">
+          Ctrl+Enter to submit
+        </div>
+
+        <div class="query-actions">
+          <button id="query-submit" class="btn-primary" aria-label="Submit question to DocuTrust">
+            <span>⚡</span> Ask DocuTrust
+          </button>
+          <button id="query-clear" class="btn-secondary" aria-label="Clear query and results" title="Clear">
+            🗑
+          </button>
+        </div>
+
+        <!-- Example Queries -->
+        <div style="margin-top:14px;">
+          <div class="section-title" style="margin-bottom:8px;">💡 Examples</div>
+          <div style="display:flex;flex-direction:column;gap:5px;">
+            <button class="example-query" onclick="setQuery(this)" aria-label="Use example query">
+              What are the key performance indicators?
+            </button>
+            <button class="example-query" onclick="setQuery(this)" aria-label="Use example query">
+              Summarize the executive summary.
+            </button>
+            <button class="example-query" onclick="setQuery(this)" aria-label="Use example query">
+              What are the compliance requirements?
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- CENTER PANEL: Agent Log Stream                          -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <section class="panel-center" aria-label="Agent evaluation log" aria-live="polite">
+      <div class="panel-header">
+        <div class="panel-header-title">
+          <span class="icon">🤖</span>
+          Agent Evaluation Log
+        </div>
+        <div class="step-counter" id="step-counter">0 steps</div>
+      </div>
+
+      <div class="agent-log" id="agent-log" role="log" aria-label="Real-time agent steps">
+        <div class="log-empty" id="log-empty">
+          <div class="log-empty-icon">🔬</div>
+          <div class="log-empty-text">
+            Agent steps will appear here<br>
+            in real-time as your query processes
+          </div>
+        </div>
+      </div>
+
+      <!-- Pipeline Diagram -->
+      <div style="padding:16px 20px;border-top:1px solid var(--border-glass);flex-shrink:0;">
+        <div style="font-size:0.65rem;color:var(--text-muted);text-align:center;font-family:'JetBrains Mono',monospace;line-height:2;">
+          Retrieve → Grade → Rewrite? → Web? → Generate → Self-Correct
+        </div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px;">
+          <div class="pipeline-node" data-node="retrieve">🔍</div>
+          <div class="pipeline-arrow">→</div>
+          <div class="pipeline-node" data-node="grade">📊</div>
+          <div class="pipeline-arrow">→</div>
+          <div class="pipeline-node" data-node="rewrite">✏️</div>
+          <div class="pipeline-arrow">→</div>
+          <div class="pipeline-node" data-node="web">🌐</div>
+          <div class="pipeline-arrow">→</div>
+          <div class="pipeline-node" data-node="generate">🤖</div>
+          <div class="pipeline-arrow">→</div>
+          <div class="pipeline-node" data-node="correct">🛡️</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- RIGHT PANEL: Validated Answer + Citations               -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <section class="panel-right" aria-label="Validated answer and citations">
+      <div class="panel-header">
+        <div class="panel-header-title">
+          <span class="icon">📋</span>
+          Validated Answer
+        </div>
+        <button onclick="copyAnswer()" class="btn-secondary" style="padding:5px 12px;font-size:0.72rem;"
+                id="copy-answer-btn" aria-label="Copy answer to clipboard">
+          📋 Copy
+        </button>
+      </div>
+
+      <div class="answer-container" id="answer-container">
+
+        <!-- Empty State -->
+        <div class="answer-empty" id="answer-empty">
+          <div class="empty-hero" aria-hidden="true">🛡️</div>
+          <h1 class="empty-title">DocuTrust RAG</h1>
+          <p class="empty-subtitle">
+            Upload your corporate PDFs on the left, then ask any question.
+            The CRAG pipeline will retrieve, grade, self-correct, and return
+            a validated answer with strict citations.
+          </p>
+          <div class="feature-chips">
+            <div class="feature-chip"><span>🔍</span> Semantic Retrieval</div>
+            <div class="feature-chip"><span>📊</span> Relevance Grading</div>
+            <div class="feature-chip"><span>✏️</span> Query Rewriting</div>
+            <div class="feature-chip"><span>🌐</span> Web Fallback</div>
+            <div class="feature-chip"><span>🛡️</span> Self-Correction</div>
+            <div class="feature-chip"><span>📎</span> Strict Citations</div>
+          </div>
+        </div>
+
+        <!-- Answer Result (shown after query) -->
+        <div class="answer-result" id="answer-result">
+
+          <!-- Meta Badges -->
+          <div class="answer-meta" id="answer-meta" role="status"></div>
+
+          <!-- Confidence Meter -->
+          <div class="confidence-meter">
+            <span class="confidence-label">Answer Confidence</span>
+            <div class="confidence-track">
+              <div class="confidence-fill" id="confidence-fill"></div>
+            </div>
+            <span class="confidence-value" id="confidence-value">—</span>
+          </div>
+
+          <!-- Answer Card -->
+          <div class="answer-card">
+            <div class="answer-card-header">
+              <div class="answer-card-icon" aria-hidden="true">🤖</div>
+              <div class="answer-card-title">DocuTrust Response</div>
+            </div>
+            <div class="query-echo" id="query-echo" role="heading" aria-level="2"></div>
+            <div class="answer-text" id="answer-text" aria-live="polite"></div>
+          </div>
+
+          <!-- Citations -->
+          <div class="citations-section">
+            <div class="citations-title">
+              <span>📎</span> Source Citations
+              <span style="flex:1;height:1px;background:var(--border-glass);display:inline-block;margin-left:8px;"></span>
+            </div>
+            <div class="citations-grid" id="citations-grid" role="list" aria-label="Source citations"></div>
+          </div>
+
+        </div><!-- /answer-result -->
+      </div><!-- /answer-container -->
+    </section>
+
+  </main><!-- /main-layout -->
+</div><!-- /app -->
+
+<!-- Toast Container -->
+<div class="toast-container" id="toast-container" aria-live="polite" role="status"></div>
+
+<!-- ── Inline Styles for elements not in main.css ─────────── -->
+<style>
+  .example-query {
+    width: 100%;
+    text-align: left;
+    padding: 7px 11px;
+    background: var(--bg-glass);
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+    transition: var(--transition);
+    line-height: 1.4;
+  }
+  .example-query:hover {
+    background: var(--bg-glass-hover);
+    border-color: var(--border-accent);
+    color: var(--text-primary);
+    transform: translateX(3px);
+  }
+
+  .pipeline-node {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: var(--bg-glass);
+    border: 1px solid var(--border-glass);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    transition: var(--transition);
+  }
+  .pipeline-node.active {
+    background: rgba(99,179,237,0.15);
+    border-color: rgba(99,179,237,0.4);
+    box-shadow: 0 0 12px rgba(99,179,237,0.3);
+  }
+  .pipeline-arrow {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+  }
+
+  @keyframes toast-out {
+    to { opacity: 0; transform: translateX(20px); }
+  }
+</style>
+
+<!-- ── Scripts ──────────────────────────────────────────────── -->
+<script type="module" src="scripts/app.js"></script>
+
+<script>
+  // Global helpers (non-module)
+  window.API_BASE = "http://localhost:8000";
+
+  function setQuery(btn) {
+    const textarea = document.getElementById("query-input");
+    textarea.value = btn.textContent.trim();
+    textarea.focus();
+  }
+
+  function copyAnswer() {
+    const text = document.getElementById("answer-text");
+    if (!text || !text.textContent.trim()) {
+      window.dispatchEvent(new CustomEvent("docutrust:toast", {
+        detail: { msg: "No answer to copy.", type: "info" }
+      }));
+      return;
+    }
+    navigator.clipboard.writeText(text.textContent).then(() => {
+      window.dispatchEvent(new CustomEvent("docutrust:toast", {
+        detail: { msg: "Answer copied to clipboard!", type: "success" }
+      }));
+    }).catch(() => {
+      window.dispatchEvent(new CustomEvent("docutrust:toast", {
+        detail: { msg: "Copy failed. Try selecting text manually.", type: "error" }
+      }));
+    });
+  }
+</script>
+
+</body>
+</html>
